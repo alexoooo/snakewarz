@@ -25,4 +25,6 @@ Thumbs.db
 
 # Deliberately NOT ignored:
 #   gradle/wrapper/gradle-wrapper.jar  - the wrapper must work on a fresh clone
-#   kotlin-js-store/                   - the npm lockfile pins the webpack/karma toolchain
+#   kotlin-js-store/                   - would hold the lockfile for our own npm dependencies. There
+#                                        are none, so nothing is written there; the webpack/karma
+#                                        toolchain is locked by the Kotlin Gradle plugin's version

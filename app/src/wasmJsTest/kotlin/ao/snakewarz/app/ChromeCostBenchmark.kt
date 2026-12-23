@@ -38,7 +38,7 @@ import kotlin.time.TimeSource
  * test is not a dependable research protocol. It prints only `[chrome-cost]` lines so the whole run
  * can be redirected and retained.
  */
-class ChromeCostTest {
+class ChromeCostBenchmark {
     @Test
     fun `phase one entrants on empty 8x8`() = price(EMPTY_8)
 

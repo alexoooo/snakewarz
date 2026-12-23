@@ -1,5 +1,4 @@
 import org.gradle.api.artifacts.VersionCatalogsExtension
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 /*
  * Convention for a *platform-free* module: pure common Kotlin, no browser and no JVM APIs.
@@ -23,9 +22,15 @@ kotlin {
 
     jvm()
 
-    @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser()
+        registerBrowserBenchmark()
+
+        // Kotlin 2.5 checks every array access by default, 2.4 did not, and a search loop is mostly
+        // array reads. Off keeps the bots at the speed their allowances were tuned at.
+        compilerOptions {
+            freeCompilerArgs.add("-Xwasm-enable-array-range-checks=false")
+        }
     }
 
     sourceSets {
@@ -41,6 +46,7 @@ tasks.matching { it.name == "wasmJsBrowserTest" }.configureEach {
     enabled = browserTests
 }
 
+registerJvmBenchmark()
 applyKtlint()
 
 // -- architectural enforcement

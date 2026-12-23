@@ -20,8 +20,8 @@ The examples use the POSIX/Git Bash wrapper spelling. In native Windows PowerShe
 ./gradlew :app:wasmJsBrowserDistribution     # production bundle -> app/build/dist/wasmJs/productionExecutable
 
 # The measuring instruments. Both print `[bench]` lines and run on either target.
-./gradlew :bots:jvmTest --tests '*ThroughputTest*' -i | grep '\[bench\]'
-./gradlew :bots:wasmJsBrowserTest -PbrowserTests=true --rerun -i | grep '\[bench\]'
+./gradlew :bots:jvmBenchmark --tests '*ThroughputBenchmark*'
+./gradlew :bots:wasmJsBrowserBenchmarkTest -i | grep '\[bench\]'
 
 # And the lab, for the questions a batch answers rather than a test.
 ./gradlew :lab:run --args="play puct:eval=territory puct:eval=survival --rounds 40 --budget 2000"
@@ -772,7 +772,7 @@ or nowhere:
 ## What each suite costs
 
 Prefer `jvmTest` while developing; most modules answer in seconds. **`:bots` does not** — it is a
-couple of minutes, because `BotLadderTest` and `RolloutTruncationTest` play several hundred complete
+minute or so, because `BotLadderTest` and `RolloutTruncationTest` play several hundred complete
 matches with a search bot in them, which is the point of both. Narrow with `--tests` while working on
 something else. A full cold `build` takes several minutes; the wasm toolchain is slow to warm up.
 
@@ -784,12 +784,12 @@ outright — `No tests found for given includes` — because the filter is appli
 `-PbrowserTests=true` or not at all, and never with `--tests`, which on `wasmJsBrowserTest` silently
 runs one method of the named class and reports success.
 
-**One test in the suite reads a wall clock, and it flakes.** `:bots`'
-`RolloutPolicyTest."a prior at its swept weights is priced before anything is built on it"` is a
-benchmark rather than an assertion about behaviour — it exists because a dearer rollout buys no fewer
-iterations, so all of its cost lands on the clock and a matrix at one allowance would not see it. It
-occasionally fails under Chrome on a loaded machine and passes on a re-run. Re-run it before believing
-it; a *repeatable* failure there is a real cost regression and is what the test is for.
+**Nothing in `build` or `allTests` is a benchmark.** A class that reads a wall clock is named
+`*Benchmark`, and the ordinary test tasks leave it out: beside a compile it measures the compile, and
+it used to fail builds that had nothing wrong with them. Each module's benchmarks have their own
+tasks, `jvmBenchmark` and `wasmJsBrowserBenchmarkTest`. Run them one at a time on a quiet machine, and
+re-run a failure before believing it; a *repeatable* one is a real cost regression and is what they
+are for. CI runs them in a job of their own that does not block a deploy.
 
 ## The ktlint deletion trap
 

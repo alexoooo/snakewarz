@@ -322,9 +322,9 @@ than aesthetic — see `UctBot.ROLLOUT_DEPTH`. Do not turn them on without re-ru
 `RolloutPolicy`'s two non-uniform settings ship the same way, and for a reason with one extra term in
 it: an allowance is counted in evaluations, `EvaluationCost.ROLLOUT` is a flat `1`, and a dearer
 rollout therefore buys **no fewer iterations** — all of its cost lands on the wall clock. So a matrix
-between two of these at one allowance is not a comparison, it is a handicap, and `RolloutPolicyTest`
-carries both halves of what one has to be read against: how often each would play a different move
-from the default, and what each costs a turn.
+between two of these at one allowance is not a comparison, it is a handicap. What one has to be
+read against comes in two halves: `RolloutPolicyTest` samples how often each would play a different
+move from the default, and `RolloutPolicyBenchmark` times what each costs a turn.
 
 Every registry entry is run against the shared contract suite in CI (`bots/src/commonTest/.../BotContractTest`):
 never returns an illegal move when a legal one exists, survives a budget of zero, is deterministic given
@@ -551,5 +551,5 @@ expected; it is also dwarfed by the decision above it, `Board` mutating and unwi
 where legacy allocated a persistent board per node. The choices that keep the gap at 3x are each
 stated where they are made — flat parallel pools instead of an object graph (`UctTree`), the UCB1
 logarithm hoisted out of the child loop where legacy recomputed it per child, and `DirectionSet`
-instead of an allocated `List<Direction>`. Settle a suspected regression with `ThroughputTest`, which
+instead of an allocated `List<Direction>`. Settle a suspected regression with `ThroughputBenchmark`, which
 runs on either target, rather than by assuming the platform.

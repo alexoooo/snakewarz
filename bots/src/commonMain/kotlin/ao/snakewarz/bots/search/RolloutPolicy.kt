@@ -56,7 +56,7 @@ import ao.snakewarz.core.snake.SnakeId
  *
  * ### And what each costs, which is the half a strength claim is worthless without
  *
- * Same test, timed over `AppraisalTape`'s fixed line at the shipped allowance so that every setting
+ * `RolloutPolicyBenchmark`, timed over `AppraisalTape`'s fixed line at the shipped allowance so that every setting
  * is measured over the same boards in the same order, with the default read twice as the control.
  * Three runs, as a whole-turn ratio against [UNIFORM]:
  *
@@ -74,7 +74,7 @@ import ao.snakewarz.core.snake.SnakeId
  * **What is verified is the allowance, not the ratio, and they are not reciprocals.** Cost per turn is
  * a tree term plus a rollout term and only the second one carries the policy, so halving the budget
  * does not halve the gap: at 20x20 [PRIOR] costs 3819 us/turn at 1000 and 1558 at 500, which is 41% of
- * it rather than 50%. `RolloutPolicyTest.EQUAL_CLOCK` asserts each setting's allowance directly
+ * it rather than 50%. `RolloutPolicyBenchmark.EQUAL_CLOCK` asserts each setting's allowance directly
  * against the default's clock rather than deriving it, and across five runs every one of them landed
  * within 94-113% — which is inside the control's own swing on the same board.
  *
@@ -204,7 +204,7 @@ internal class RolloutPolicy(
      * [UctBot.ROLLOUT_POLICY] is a `BotKnob.Choice` and `Choice.read` coerces anything it does not
      * offer back to the default, so there is no params spelling that reaches a weight this bot does
      * not declare — and the swept point of the *Prior at its swept weights* row below is exactly such
-     * a spelling. `RolloutPolicyTest` reaches it through [UctBot.withRolloutPolicy]; nothing in a
+     * a spelling. `RolloutPolicyBenchmark` reaches it through [UctBot.withRolloutPolicy]; nothing in a
      * shipped path passes any of these.
      */
     priorLiberty: Double = PuctBot.PRIOR_LIBERTY.default,

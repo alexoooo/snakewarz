@@ -1,5 +1,4 @@
 import org.gradle.api.artifacts.VersionCatalogsExtension
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 /*
  * Convention for a browser-only module: may touch the DOM, the canvas and the clock.
@@ -28,9 +27,14 @@ kotlin {
         optIn.add("kotlin.js.ExperimentalWasmJsInterop")
     }
 
-    @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser()
+        registerBrowserBenchmark()
+
+        // Off for the reason snakewarz.pure gives; the deployed bundle is linked by this one.
+        compilerOptions {
+            freeCompilerArgs.add("-Xwasm-enable-array-range-checks=false")
+        }
     }
 
     sourceSets {

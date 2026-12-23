@@ -16,7 +16,7 @@ import kotlin.time.TimeSource
  * being timed**.
  *
  * This exists because the obvious instrument does not measure what it looks like it measures.
- * `:lab`'s `time` — and this module's own `ThroughputTest.timeSearchTurn` — seat the subject in a
+ * `:lab`'s `time` — and this module's own `ThroughputBenchmark.timeSearchTurn` — seat the subject in a
  * real match and divide the whole match's wall clock by the subject's own moves. A stronger entrant
  * survives longer, onto a fuller board, where a leaf costs something different; so the numerator and
  * the denominator both move with the entrant, and the ratio between two entrants carries however
@@ -89,7 +89,7 @@ internal class AppraisalTape(
      * A machine whose clock steps can step *between* entrants, and then every pass of everything
      * after the step agrees with every other — so the cell looks clean and the ratio across the step
      * is wrong by whatever the two modes differ by. It is the same shape as the JVM contamination
-     * [ThroughputTest] documents, and it is invisible for the same reason.
+     * [ThroughputBenchmark] documents, and it is invisible for the same reason.
      *
      * What catches it costs nothing, because the sweep already contains the control: **two entrants
      * on one leaf must cost the same per turn.** `puct` against `alphabeta:eval=territory`,
@@ -103,7 +103,7 @@ internal class AppraisalTape(
      * **Spell the pairs from the leaf, never from a default.** Both halves of the second pair named
      * `alphabeta` bare until P3 moved that bot's default from `chamber` to `territory` — at which
      * point the pair would have been territory-against-chamber, a ratio that can never read 1 and a
-     * gate that can therefore never pass or fail meaningfully. `ThroughputTest.CANDIDATES` now names
+     * gate that can therefore never pass or fail meaningfully. `ThroughputBenchmark.CANDIDATES` now names
      * every leaf explicitly and lists the two halves of each pair **adjacently**, so a clock step
      * between entrant blocks cannot land inside a gate ratio, which is how two of P3a's four browser
      * runs failed.

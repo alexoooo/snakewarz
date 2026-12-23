@@ -37,7 +37,7 @@ import kotlin.time.TimeSource
  * call would spend the shared turn budget and price fallback instead of search. Read the Chrome
  * figures against P1's envelopes; the cost assertion itself is only a deliberately loose ceiling.
  */
-class PolicyCostTest {
+class PolicyCostBenchmark {
     @Test
     fun `policies on empty 8x8`() = price(EMPTY_8)
 

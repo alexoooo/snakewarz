@@ -220,7 +220,7 @@ public class MatchSetup(
          * The criterion is the scheduler's frame budget. `:ui` gives a frame 8 ms of stepping and
          * then stops, but it can only stop *between* turns, so a turn that overruns the slice
          * overruns the frame. So `uct` was timed on a 20x20 in headless Chrome — the slower of the
-         * two targets, and the one people play on — with `ThroughputTest`, and the other search bots
+         * two targets, and the one people play on — with `ThroughputBenchmark`, and the other search bots
          * on the JVM with `:lab`'s `time`:
          *
          * | allowance | uct, Chrome | uct, JVM | flat-mc, JVM | puct territory, JVM |
@@ -249,7 +249,7 @@ public class MatchSetup(
          * is for: somewhere to reach deliberately, not somewhere to sit.
          *
          * **`puct` at `eval=territory` is timed in Chrome, and on a 20x20 it is 6.0 ms of the slice
-         * on the mean turn and 8.7 ms on the dearest.** `ThroughputTest`'s appraisal sweep is the
+         * on the mean turn and 8.7 ms on the dearest.** `ThroughputBenchmark`'s appraisal sweep is the
          * instrument and `AppraisalTape` is why it can be believed: every entrant is timed over one
          * fixed line of positions rather than over the game it happens to play. Both figures are
          * scaled by the control this table carries — `uct` on the whole-match path reads 3.4x to

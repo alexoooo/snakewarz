@@ -263,7 +263,7 @@ class MatchSetupTest {
         // depend on `:match` — not in production and not in a test either, and `:bots`'
         // `checkModulePurity` walks the test classpath — so `:bots` types the number out, in
         // `ShippedBudget.kt`'s `SHIPPED_BUDGET`. Raising this constant without following it there
-        // leaves `BotLadderTest` certifying a rung nobody plays and `ThroughputTest` timing one,
+        // leaves `BotLadderTest` certifying a rung nobody plays and `ThroughputBenchmark` timing one,
         // both of them green, which is worse than a red test.
         //
         // So the pin is the tripwire, and answering it is the whole procedure: change

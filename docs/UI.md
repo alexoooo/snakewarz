@@ -1066,6 +1066,3 @@ build-config change, not a rewrite.
 - **`requestAnimationFrame` does not fire in a hidden tab at all** — which is exactly why the
   scheduler uses it. Automated checks against a backgrounded tab will see a frozen match; drive
   `Step`, or replace `window.requestAnimationFrame` and pump the callback with synthetic timestamps.
-- A harmless configure-time warning — `Kotlin does not yet support 26 JDK target, falling back to
-  Kotlin JVM_25` — comes from `:app`, which emits no JVM bytecode. `:core` correctly compiles to Java
-  21 bytecode via `jvmToolchain`.

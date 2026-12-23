@@ -141,7 +141,7 @@ smoke test that precedes it. `CellBits` carries the case and the numbers.
 
 **Why:** This is the one place in the project where micro-performance is the product: a bot's strength
 is how many rollouts fit in its allowance. An allocation per rollout step is a measurable loss of
-playing strength, not a style preference. `:bots`' `ThroughputTest` prints `[bench]` lines on either
+playing strength, not a style preference. `:bots`' `ThroughputBenchmark` prints `[bench]` lines on either
 target and is how a suspected regression gets settled.
 
 

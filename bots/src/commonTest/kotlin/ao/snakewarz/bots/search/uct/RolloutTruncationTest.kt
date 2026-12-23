@@ -3,11 +3,8 @@ package ao.snakewarz.bots.search.uct
 import ao.snakewarz.botapi.knob.BotParams
 import ao.snakewarz.botapi.registry.BotEntry
 import ao.snakewarz.botapi.registry.BotId
-import ao.snakewarz.bots.AppraisalTape
 import ao.snakewarz.bots.HeadlessMatch
-import ao.snakewarz.bots.SHIPPED_BUDGET
 import ao.snakewarz.bots.ShippedBots
-import ao.snakewarz.bots.ThroughputTest
 import ao.snakewarz.bots.at
 import ao.snakewarz.bots.boardOf
 import ao.snakewarz.bots.reactive.space.FloodFill
@@ -21,7 +18,6 @@ import ao.snakewarz.core.snake.SnakeId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.TimeSource
 
 /**
  * The truncation experiment, kept because a measured "no" is only worth having if it can be re-run.
@@ -33,103 +29,37 @@ import kotlin.time.TimeSource
  * full, at the same allowance, on the ladder's board, over the ladder's twenty matches. The answer
  * and the table it produced are in [UctBot.ROLLOUT_DEPTH].
  *
- * The comparison prints times as well as wins, because the two are not interchangeable. A budget is
- * counted in evaluations, so a truncated iteration and a full one buy exactly one each — all
- * truncation can win now is wall clock, and a truncated search that costs *more* per turn has not
- * made the trade it appears to have made.
- *
- * Prefixed `[bench]` like [ThroughputTest], and read the same way:
+ * This is the strength half. What truncating costs a turn is [RolloutTruncationBenchmark], and the
+ * two are not interchangeable: a budget is counted in evaluations, so a truncated iteration and a
+ * full one buy exactly one each, and all truncation can win now is wall clock.
  *
  * ```
- * ./gradlew :bots:jvmTest --tests '*RolloutTruncationTest*' -i | grep '\[bench\]'
+ * ./gradlew :bots:jvmTest --tests '*RolloutTruncationTest*' -i | grep rolloutDepth
  * ```
  */
 class RolloutTruncationTest {
     @Test
     fun `truncating the rollout is measured against playing it out`() {
         val full = Rival("full", BotParams.EMPTY)
-        val truncated = DEPTHS.map { Rival("d$it", BotParams(mapOf(UctBot.ROLLOUT_DEPTH.name to it.toString()))) }
+        val truncated = Rival("d$DEPTH", BotParams(mapOf(UctBot.ROLLOUT_DEPTH.name to DEPTH.toString())))
 
-        // Time everything once before timing anything for real. Introducing a second implementation
-        // of the rollout part-way through a run turns shared call sites polymorphic and the JIT
-        // rebuilds them, which showed up as the *unchanged* bot appearing to slow down fourfold
-        // between two identical measurements.
-        microsPerTurn(full, BUDGET)
-        truncated.forEach { microsPerTurn(it, BUDGET) }
-
-        val fullMicros = microsPerTurn(full, BUDGET)
-        for (i in DEPTHS.indices) {
-            println(
-                "[bench] rolloutDepth ${DEPTHS[i]}: " +
-                    "${microsPerTurn(truncated[i], BUDGET)} us/turn against full's $fullMicros",
-            )
-        }
-
-        // Strength is measured at one depth rather than three. A pairing is forty matches and a
-        // timing is three, so playing all three depths out would treble the cost of this test to
-        // re-derive a row of the table in UctBot's KDoc that has not moved since it was measured.
-        // The middle depth is the one to keep: the shortest is the most expensive to run and the
-        // longest is the closest to not truncating at all.
-        val depth = DEPTHS[HEADLINE]
-        val wins = winsFor(truncated[HEADLINE], full)
-        println("[bench] rolloutDepth $depth: $wins/$ROUNDS vs full rollouts")
+        // One depth rather than the three the benchmark times. A pairing is forty matches, so
+        // playing all three out would treble the cost of this test to re-derive a row of the table
+        // in UctBot's KDoc that has not moved since it was measured. The middle depth is the one to
+        // keep: the shortest is the most expensive to run and the longest is the closest to not
+        // truncating at all.
+        val wins = winsFor(truncated, full)
+        println("[strength] rolloutDepth $DEPTH: $wins/$ROUNDS vs full rollouts")
 
         assertTrue(
             wins in NO_CLEAR_EDGE,
-            "truncating at $depth won $wins of $ROUNDS, so the trade is no longer the one recorded",
+            "truncating at $DEPTH won $wins of $ROUNDS, so the trade is no longer the one recorded",
         )
 
         // No third measurement is needed to settle it, and that is worth saying explicitly. Equal
         // budget now means an equal number of iterations, so truncation buys none of the extra search
-        // it was proposed for -- what is left is a leaf that is at best a little better for a turn
-        // that costs twice as much. Both halves of that come out of the loop above.
-    }
-
-    @Test
-    fun `what truncating costs at the shipped allowance is the half the lead has never had`() {
-        val depth = BotParams(mapOf(UctBot.ROLLOUT_DEPTH.name to HEADLINE_DEPTH.toString()))
-
-        for (side in SHIPPED_SIDES) {
-            val tape = AppraisalTape(side, side)
-
-            // Both settings several times before either is timed: the first passes are interpreted,
-            // and the tiering finishing inside the block reads exactly like the machine drifting.
-            repeat(WARMUPS) {
-                tape.time(uct, BotParams.EMPTY, SHIPPED_BUDGET, passes = 1)
-                tape.time(uct, depth, SHIPPED_BUDGET, passes = 1)
-            }
-
-            val allowance = EQUAL_CLOCK[side] ?: error("no equal-clock allowance for ${side}x$side")
-
-            val opening = median(tape, BotParams.EMPTY, SHIPPED_BUDGET)
-            val truncated = median(tape, depth, SHIPPED_BUDGET)
-            val matched = median(tape, depth, allowance)
-            val closing = median(tape, BotParams.EMPTY, SHIPPED_BUDGET)
-            val control = (opening + closing) / 2
-
-            println(
-                "[bench] rolloutDepth $HEADLINE_DEPTH ${side}x$side: $truncated us/turn at " +
-                    "$SHIPPED_BUDGET (${truncated * 100 / control}% of the undepthed bot's $control), " +
-                    "$matched us/turn at $allowance (${matched * 100 / control}%), " +
-                    "over ${tape.appraisals} of ${tape.lineTurns} turns",
-            )
-            println(
-                "[bench] rolloutDepth control ${side}x$side budget $SHIPPED_BUDGET: " +
-                    "$opening then $closing us/turn",
-            )
-
-            assertTrue(
-                closing * LOADED_MACHINE > opening && opening * LOADED_MACHINE > closing,
-                "the undepthed bot read $opening us/turn before the block and $closing after, so " +
-                    "nothing in this block is a measurement of anything",
-            )
-            assertTrue(
-                matched * LOADED_MACHINE > control && control * LOADED_MACHINE > matched,
-                "truncating at $HEADLINE_DEPTH costs $matched us/turn at its $allowance allowance " +
-                    "against the undepthed bot's $control on ${side}x$side, which no equal-clock " +
-                    "field could be behind",
-            )
-        }
+        // it was proposed for -- what is left is a leaf that is at best a little better, for a turn
+        // the benchmark prices as dearer.
     }
 
     @Test
@@ -233,50 +163,11 @@ class RolloutTruncationTest {
             paramsPerSlot = listOf(first.params, second.params),
         ).run().winner
 
-    /**
-     * What one turn of [searcher] costs.
-     *
-     * Seated against a bot that is handed **no allowance at all**, so that what is being timed is one
-     * search and not a round of two. Two searchers in one match makes the elapsed time the sum of
-     * both, which is a number about the pairing rather than about either bot.
-     */
-    private fun microsPerTurn(searcher: Rival, budget: Int): Long {
-        var best = Long.MAX_VALUE
-
-        repeat(TIMED_PASSES) {
-            val match = HeadlessMatch(
-                entries = listOf(uct, ShippedBots.entryOf(BotId("space"))),
-                rows = SIZE,
-                cols = SIZE,
-                seed = SEED,
-                budgetPerSlot = intArrayOf(budget, 0),
-                paramsPerSlot = listOf(searcher.params, BotParams.EMPTY),
-            )
-
-            val started = TimeSource.Monotonic.markNow()
-            match.run()
-            val elapsed = started.elapsedNow().inWholeMicroseconds
-
-            // The fastest pass, not the mean: every source of noise here only ever adds time.
-            val perTurn = elapsed / maxOf(match.decisions.count { it.id.index == 0 }, 1)
-            if (perTurn < best) {
-                best = perTurn
-            }
-        }
-
-        return best
-    }
-
-    /** The median pass, for [AppraisalTape]'s reason — a fast pass is not noise and a minimum keeps it. */
-    private fun median(tape: AppraisalTape, params: BotParams, budget: Int): Long =
-        tape.time(uct, params, budget, APPRAISAL_PASSES).map { it.mean }.sorted()[APPRAISAL_PASSES / 2]
-
     private companion object {
         /** The shipped entry, configured per slot rather than fabricated per variant. */
         val uct: BotEntry = ShippedBots.entryOf(BotId("uct"))
 
         const val SIZE = 12
-        const val SEED = 424_242L
 
         /**
          * Forty rather than the ladder's twenty. This test has to be able to say "no difference"
@@ -298,7 +189,7 @@ class RolloutTruncationTest {
          * was written. Both have since been re-measured on fresh seeds, priced against a paired
          * clock, and rated in an equal-clock field, and an **8x8** has since had all three for the
          * first time and come back a null; [UctBot.ROLLOUT_DEPTH] carries all of it, and the cost
-         * half of it is the block above.
+         * half of it is [RolloutTruncationBenchmark].
          *
          * **The cost ratio turns on the allowance too, and in the same direction**: 1.0-1.1x here at
          * 100 evaluations against 1.05x, 1.12x and 1.32x at 1,000. So this constant is not neutral
@@ -307,55 +198,14 @@ class RolloutTruncationTest {
          *
          * This constant is **not** raised on the strength of it. Ten times the allowance is ten
          * times the runtime of a suite that already plays forty matches, and what the assertion here
-         * guards — that the edge is small enough to be swamped by the clock the loop above prints —
+         * guards — that the edge is small enough to be swamped by the clock the benchmark prints —
          * is a property of this fixture at this allowance. What has to change is the claim, which is
          * now stated where a reader meets it rather than left as a reason nobody re-checked.
          */
         const val BUDGET = 100
 
-        /** Short, medium and long, spanning the range the idea could plausibly pay off over. */
-        val DEPTHS = listOf(10, 25, 60)
-
-        /** Which of [DEPTHS] the strength comparison is actually played out at. */
-        const val HEADLINE = 1
-
-        /** [DEPTHS]`[`[HEADLINE]`]`, spelled as a constant because the block below is not a loop. */
-        const val HEADLINE_DEPTH = 25
-
-        /**
-         * The three boards the shipped-allowance block is timed on.
-         *
-         * 8x8 was left out of the first two and has since been measured, because it is the board
-         * `index.html` opens on and therefore the one a player meets. Read its row knowing what it
-         * is: [AppraisalTape]'s line there is 47 turns against a 20x20's 210, so a reading is over a
-         * fifth of the samples, and `RolloutPolicyTest` records that as the wobbliest row of its own
-         * table.
-         */
-        val SHIPPED_SIDES = listOf(8, 12, 20)
-
-        /** `ThroughputTest.APPRAISAL_PASSES`, for its reason. */
-        const val APPRAISAL_PASSES = 5
-
-        /** `RolloutPolicyTest.WARMUPS`, measured there rather than guessed here. */
-        const val WARMUPS = 4
-
-        /** `RolloutPolicyTest.LOADED_MACHINE`, and for its reason: this runs inside `./gradlew build`. */
-        const val LOADED_MACHINE = 1.8
-
-        /**
-         * The allowance `rolloutDepth=25` buys the undepthed bot's [SHIPPED_BUDGET] of wall clock at.
-         *
-         * **This is the table the field in [UctBot.ROLLOUT_DEPTH] was played at**, and it is asserted
-         * against the control above rather than left as arithmetic off the ratio, for
-         * `RolloutPolicyTest.EQUAL_CLOCK`'s reason: an allowance that has drifted turns an
-         * equal-clock field back into an equal-allowance one and nothing in the field says so. The
-         * ratio is a derived number with real spread; what is verified is this.
-         *
-         * From 1.05x at 8x8, 1.12x at 12x12 and 1.32x at 20x20 — median of three runs on the two
-         * larger boards and of eight on the 8x8, which spread 1.04-1.08x. The 8x8 entry verifies at
-         * 96-99% of the control's clock over three runs of the block above.
-         */
-        val EQUAL_CLOCK = mapOf(8 to 950, 12 to 890, 20 to 760)
+        /** The middle of the three depths [RolloutTruncationBenchmark] times. */
+        const val DEPTH = 25
 
         /**
          * Wide enough to hold what has actually been measured, and no wider.
@@ -370,11 +220,9 @@ class RolloutTruncationTest {
          * that constant's own table records.
          *
          * So a range rather than a floor, and a wide one. What has to hold is that the *edge is
-         * small*, small enough to be swamped by the wall clock the loop above prints — not that any
+         * small*, small enough to be swamped by the wall clock the benchmark prints — not that any
          * particular forty games land on a number. A run outside it in either direction is news.
          */
         val NO_CLEAR_EDGE = 14..30
-
-        const val TIMED_PASSES = 3
     }
 }

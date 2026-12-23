@@ -16,15 +16,15 @@ import kotlin.time.TimeSource
  * working:
  *
  * ```
- * ./gradlew :bots:jvmTest --tests '*ThroughputTest*' -i | grep '\[bench\]'
- * ./gradlew :bots:wasmJsBrowserTest -PbrowserTests=true -i | grep '\[bench\]'
+ * ./gradlew :bots:jvmBenchmark --tests '*ThroughputBenchmark*'
+ * ./gradlew :bots:wasmJsBrowserBenchmarkTest | grep '\[bench\]'
  * ```
  *
  * The assertions are deliberately an order of magnitude looser than the measurements. A benchmark
  * that fails when the machine is busy teaches everyone to ignore it; these fail only on a regression
  * nobody could argue with, and the *printed* numbers are what the tuning decision is made from.
  */
-class ThroughputTest {
+class ThroughputBenchmark {
     @Test
     fun `the engine and the driver run millions of turns a second`() {
         val random = entry("random")

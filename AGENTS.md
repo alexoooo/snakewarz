@@ -37,7 +37,7 @@ module, explicitly read its `AGENTS.md` when one exists.**
 
 ## Technology and module graph
 
-Kotlin 2.4.10, Gradle KTS, a `wasmJs` browser deployment, Canvas 2D rendering, and hand-written
+Kotlin, Gradle KTS, a `wasmJs` browser deployment, Canvas 2D rendering, and hand-written
 HTML/CSS. This deliberately does not use Compose Multiplatform. Bots are Kotlin classes compiled
 into the app and registered through an explicit `BotRegistry`.
 

@@ -173,7 +173,7 @@ public class UctBot private constructor(
          *
          * The whole point of the seam is that the timed call site stays **monomorphic**: every
          * subject a block hands [ao.snakewarz.bots.AppraisalTape] is still a `UctBot`, which is what
-         * `RolloutPolicyTest` records a foreign control costing 25% of a control's own reading.
+         * `RolloutPolicyBenchmark` records a foreign control costing 25% of a control's own reading.
          */
         internal fun withRolloutPolicy(setup: BotSetup, policy: RolloutPolicy): UctBot = UctBot(setup, policy)
 

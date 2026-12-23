@@ -1,14 +1,15 @@
 [versions]
-# Pinned deliberately: Kotlin/Wasm is Beta, so a Kotlin upgrade is a tested step, not a bump.
+# Pinned deliberately: Kotlin/Wasm is Stable but its JS interop is not, and codegen still moves
+# between releases, so a Kotlin upgrade is a tested step, not a bump.
 # The golden move-stream hash tests are the canary for codegen changes.
-kotlin = "2.4.10"
-kotlinx-browser = "0.5.0"
-jvmToolchain = "21"
+kotlin = "2.5.0"
+kotlinx-browser = "0.6.1"
+jvmToolchain = "25"
 
 # The linter and the Gradle plugin that runs it are released separately upstream, so they are
 # pinned separately. A new ktlint is a new rule set -- decide it, don't bump it.
 ktlint = "1.8.0"
-ktlintPlugin = "14.2.0"
+ktlintPlugin = "15.0.1"
 
 [libraries]
 kotlin-gradlePlugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }

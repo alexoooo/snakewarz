@@ -1,5 +1,4 @@
 import org.gradle.language.jvm.tasks.ProcessResources
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -8,7 +7,6 @@ plugins {
 }
 
 kotlin {
-    @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         binaries.executable()
         browser {
