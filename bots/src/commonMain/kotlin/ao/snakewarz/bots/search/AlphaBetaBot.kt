@@ -256,6 +256,9 @@ public class AlphaBetaBot(setup: BotSetup) : Bot {
     /** The move that last cut off at each ply, carried between deepening passes. */
     private val killer = IntArray(MAX_PLY)
 
+    /** One pass of [appraiseMoves], kept back until every move in it has a score. */
+    private val appraised = DoubleArray(DIRECTIONS)
+
     /** How deep the applied moves currently run. [appraise] reads it as the replay length. */
     private var ply = 0
 
@@ -374,6 +377,56 @@ public class AlphaBetaBot(setup: BotSetup) : Bot {
         }
 
         return if (chosen != null) Decision.Move(chosen) else unbudgeted.chooseMove(turn)
+    }
+
+    /**
+     * Scores every legal move on its own into [into], by direction, at the deepest pass that finished.
+     *
+     * [chooseMove] asks only which move is best, so its window lets it stop looking at a move the moment
+     * that move is known to be worse. Here each one is searched with the window wide open, which costs
+     * more and makes the scores comparable. [isWon] and [isLost] say which of them are proven.
+     */
+    internal fun appraiseMoves(turn: Turn, into: DoubleArray) {
+        val legal = turn.legalMoves
+        into.fill(DRAW)
+        for (at in killer.indices) {
+            killer[at] = NO_MOVE
+        }
+        depthReached = 0
+
+        for (depth in 1..MAX_PLY) {
+            val arena = turn.scratch.playout(FREE)
+            aborted = false
+            val spent = turn.budget.consumed
+            var unproven = false
+
+            for (i in 0 until legal.size) {
+                val direction = legal.nth(i)
+                arena.advance(direction)
+                path[0] = direction.ordinal
+                ply = 1
+                val result = arena.outcome
+                val value =
+                    if (result != null) {
+                        terminalValue(result)
+                    } else {
+                        search(turn, arena, depth - 1, -INFINITE, INFINITE)
+                    }
+                ply = 0
+                if (aborted) {
+                    return
+                }
+                arena.undo()
+                appraised[direction.ordinal] = value
+                unproven = unproven || !(isWon(value) || isLost(value))
+            }
+
+            appraised.copyInto(into)
+            depthReached = depth
+            if (!unproven || turn.budget.consumed == spent) {
+                return
+            }
+        }
     }
 
     override fun toString(): String = "AlphaBetaBot($eval)"
@@ -685,6 +738,12 @@ public class AlphaBetaBot(setup: BotSetup) : Bot {
         )
 
         val KNOBS: List<BotKnob> = listOf(SEARCH, EVAL)
+
+        /** Whether an appraisal is a win nobody can prevent, rather than an opinion. */
+        fun isWon(value: Double): Boolean = value >= MATE_FOUND
+
+        /** Whether an appraisal is a loss this bot cannot prevent. */
+        fun isLost(value: Double): Boolean = value <= -MATE_FOUND
 
         /**
          * Plies the deepening loop may reach.

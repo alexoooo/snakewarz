@@ -5,6 +5,8 @@ import ao.snakewarz.botapi.registry.BotId
 import ao.snakewarz.botapi.registry.BotRegistry
 import ao.snakewarz.bots.reactive.policy.PolicyResearch
 import ao.snakewarz.bots.search.FixedDepthResearch
+import ao.snakewarz.bots.search.net.BoardNetResearch
+import ao.snakewarz.lab.netdata.NetFiles
 
 /**
  * The shipped registry plus JVM-only research labels.
@@ -30,7 +32,17 @@ internal class PolicyLabRegistry(private val shipped: BotRegistry) : BotRegistry
         )
     }
 
-    override val entries: List<BotEntry> = shipped.entries + policies + fixedDepths
+    /** One per weights file present, so a machine that never trained a network simply has none. */
+    private val networks: List<BotEntry> = NetFiles.names().map { name ->
+        BotEntry(
+            id = BotId("$NETWORK_PREFIX$name"),
+            displayName = "Network $name",
+            factory = { setup -> BoardNetResearch.factory(NetFiles.read(name)).create(setup) },
+            knobs = BoardNetResearch.knobs,
+        )
+    }
+
+    override val entries: List<BotEntry> = shipped.entries + policies + fixedDepths + networks
 
     private val byId: Map<BotId, BotEntry> = entries.associateByTo(LinkedHashMap()) { it.id }
 
@@ -45,6 +57,7 @@ internal class PolicyLabRegistry(private val shipped: BotRegistry) : BotRegistry
     internal companion object {
         const val POLICY_PREFIX: String = "p2-"
         const val FIXED_DEPTH_PREFIX: String = "p4-"
+        const val NETWORK_PREFIX: String = "net-"
 
         fun holds(id: BotId): Boolean =
             when {
@@ -53,6 +66,8 @@ internal class PolicyLabRegistry(private val shipped: BotRegistry) : BotRegistry
 
                 id.slug.startsWith(FIXED_DEPTH_PREFIX) ->
                     FixedDepthResearch.case(id.slug.removePrefix(FIXED_DEPTH_PREFIX)) != null
+
+                id.slug.startsWith(NETWORK_PREFIX) -> true
 
                 else -> false
             }

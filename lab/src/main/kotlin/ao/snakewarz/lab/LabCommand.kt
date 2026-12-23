@@ -16,6 +16,7 @@ import ao.snakewarz.lab.gauntlet.GauntletCandidate
 import ao.snakewarz.lab.gauntlet.GauntletTrialLevel
 import ao.snakewarz.lab.log.MatchLog
 import ao.snakewarz.lab.log.Replays
+import ao.snakewarz.lab.netdata.NetDataCommand
 import ao.snakewarz.lab.policy.PolicyCommand
 import ao.snakewarz.lab.policy.PolicyLabRegistry
 import ao.snakewarz.lab.policytrain.ActionDatasetSpec
@@ -132,6 +133,8 @@ internal interface LabCommand {
             "batch", "seed", "out", "model",
         )
 
+        private val NET_DATA_FLAGS = setOf("log", "out", "stride", "seed", "threads", "expert", "choices")
+
         /**
          * Gradient steps by default. With [DEFAULT_BOARDS] that is 1,200 boards, about an `ab` run.
          *
@@ -243,6 +246,8 @@ internal interface LabCommand {
               train [--log DIR] [--rows N] [--cols N] [--stride N] [--positions N] [--hidden N]
                     [--epochs N] [--rate N] [--decay N] [--batch N] [--seed N] [--out FILE]
                     [--model FILE]
+              net-data --log DIR --out DIR [--stride N] [--seed N] [--threads N]
+                       [--expert <entrant>] [--choices N]
               policy-train --train DATASETS --validation DATASETS --holdout DATASETS
                            [--epochs N] [--rate N] [--l2 F,F,...] [--seed N] [--threads N]
               championship <finalist> <finalist> [...] --incumbent <entrant> --costs F,F,...
@@ -403,6 +408,7 @@ internal interface LabCommand {
                 "tune" -> tuneOf(entrants, Flags(options, TUNE_FLAGS), registry)
                 "spsa" -> spsaOf(entrants, Flags(options, SPSA_FLAGS), registry)
                 "train" -> trainOf(entrants, Flags(options, TRAIN_FLAGS))
+                "net-data" -> netDataOf(entrants, Flags(options, NET_DATA_FLAGS), registry)
                 "gauntlet" -> gauntletOf(entrants, Flags(options, GAUNTLET_FLAGS), registry)
                 else -> error("no such subcommand: '$subcommand'.\n\n$USAGE")
             }
@@ -744,6 +750,26 @@ internal interface LabCommand {
                 ),
                 confirmPairs = maxPairs,
                 journalFile = Path.of(flags.text("journal") ?: "${MatchLog.DEFAULT_DIRECTORY}/spsa-$slug.tsv"),
+            )
+        }
+
+        private fun netDataOf(entrants: List<String>, flags: Flags, registry: BotRegistry): NetDataCommand {
+            require(entrants.isEmpty()) { "net-data reads a log and takes no entrants: '${entrants.first()}'" }
+            val stride = flags.int("stride", NetDataCommand.DEFAULT_STRIDE)
+            require(stride > 0) { "--stride must be positive, was $stride" }
+            val threads = flags.int("threads", 1)
+            require(threads > 0) { "--threads must be positive, was $threads" }
+            val choices = flags.int("choices", NetDataCommand.DEFAULT_CHOICES)
+            require(choices > 0) { "--choices must be positive, was $choices" }
+
+            return NetDataCommand(
+                logDirectory = Path.of(flags.text("log") ?: error("net-data needs --log")),
+                out = Path.of(flags.text("out") ?: error("net-data needs --out")),
+                stride = stride,
+                seed = flags.long("seed", DEFAULT_SEED),
+                threads = threads,
+                expert = flags.text("expert")?.let { contestantOf(it, registry) },
+                choicesPerGame = choices,
             )
         }
 
