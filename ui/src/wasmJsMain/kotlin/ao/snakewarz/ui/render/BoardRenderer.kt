@@ -148,6 +148,11 @@ internal class BoardRenderer(
     private var transitions: Array<MoveTransition?> = emptyArray()
     private val reducedMotion: Boolean = prefersReducedMotion()
 
+    /** The seat [pointOut] was last asked about, and the span of the motion clock it is lit for. */
+    private var pointedSlot: Int = NOBODY
+    private var pointedSince: Double = NEVER
+    private var pointedUntil: Double = NEVER
+
     /**
      * The dash pattern the marching route is stroked with, and the empty one that puts it back.
      *
@@ -224,6 +229,7 @@ internal class BoardRenderer(
         // one is not dying on this one. A resize pays the same price, which is a death flash cut
         // short by the one gesture nobody makes mid-death.
         aliveWhenLastDrawn = BooleanArray(0)
+        pointedSlot = NOBODY
         rememberPosition(view)
 
         repaint(view)
@@ -312,6 +318,23 @@ internal class BoardRenderer(
         motion = motionMillis
         drawOverlay(view)
         return moving
+    }
+
+    /**
+     * Lights up the snake in [slot] for a moment: an outline round its body, and rings closing on
+     * its head.
+     *
+     * Asked again while still lit, it stays lit for longer rather than starting over, because a key
+     * held against a wall asks four times a second and rings restarted that often would never land.
+     *
+     * The caller follows with [paintOverlay], which is what reports that there is something to animate.
+     */
+    fun pointOut(slot: Int) {
+        if (slot != pointedSlot || motion >= pointedUntil) {
+            pointedSince = motion
+        }
+        pointedSlot = slot
+        pointedUntil = motion + POINT_MILLIS
     }
 
     /** Whether advancing another direct player turn would replace a glide that is still visible. */
@@ -449,7 +472,7 @@ internal class BoardRenderer(
 
     /**
      * Everything that moves: a wash over the hovered snake, the previewed route, the drawn route,
-     * every body, every head.
+     * every body, every head, and whichever snake is being pointed out.
      *
      * The split is what each cue is *for*. A body is what a snake **is**, so it is drawn for every
      * snake every turn — there is no such thing as a dirty square for a shape that shifted along its
@@ -458,13 +481,15 @@ internal class BoardRenderer(
      * on yet, which is a third thing again — and the preview is that statement in the conditional:
      * what a press *would* commit to, rather than what one did.
      *
-     * Order is `wash -> preview -> route -> bodies -> heads`, and every step of it is load-bearing.
+     * Order is `wash -> preview -> route -> outline -> bodies -> heads -> rings`, and every step of
+     * it is load-bearing.
      * The wash goes down first, so hovering lays a tint under everything rather than rearranging it.
      * The preview goes under the route because a committed route is the stronger claim of the two and
      * must win wherever they overlap. Both go under the bodies, so a snake reads on top of its own
      * plan rather than being hidden by it. And the heads come after **every** body rather than each
      * with its own, so the one square that says where a snake is about to go is never buried under
-     * the animal it is about to meet.
+     * the animal it is about to meet. A snake being pointed out is outlined from under the bodies, so
+     * only the rim shows, and ringed over everything, so no body can hide where its head is.
      *
      * Nothing here says anything about the tail being about to clear beyond the fade [drawBody] draws
      * — the label already says it in words, and a third telling of one fact is noise.
@@ -484,12 +509,19 @@ internal class BoardRenderer(
 
         drawRoute(preview, PREVIEW_ALPHA, PREVIEW_TARGET_ALPHA)
         drawRoute(plan, PLAN_ALPHA, PLAN_TARGET_ALPHA)
+        val pointed = pointedWeight(view)
+        if (pointed > 0.0) {
+            outline(view.snake(SnakeId(pointedSlot)), pointed)
+        }
 
         for (slot in 0 until view.snakeCount) {
             drawBody(view, SnakeId(slot))
         }
         for (slot in 0 until view.snakeCount) {
             drawHead(view, SnakeId(slot))
+        }
+        if (pointed > 0.0) {
+            ring(view.snake(SnakeId(pointedSlot)), pointed)
         }
 
         overlayContext.globalAlpha = 1.0
@@ -808,7 +840,54 @@ internal class BoardRenderer(
         }
     }
 
+    /**
+     * The rim round a snake being pointed out: its own ribbon, wider and in its readable shade.
+     *
+     * [Theme.head] rather than [Theme.accent], because the accent sits close to the first seat's own
+     * trail in some themes, and a rim the colour of the body is no rim at all.
+     *
+     * A one-square snake has no ribbon to widen and is left to [ring].
+     */
+    private fun outline(snake: SnakeView, weight: Double) {
+        overlayContext.lineCap = CanvasLineCap.ROUND
+        overlayContext.lineJoin = CanvasLineJoin.ROUND
+        overlayContext.lineWidth = bodyWidth() + 2 * (cellSize * OUTLINE_WIDTH).coerceAtLeast(MIN_MARK)
+        overlayContext.strokeStyle = theme.head(pointedSlot).toJsString()
+        overlayContext.globalAlpha = weight
+        strokeRibbon(pointedSlot, snake, 0, bodyPointCount(pointedSlot, snake) - 1)
+    }
+
+    /**
+     * A ring closing on the head of a snake being pointed out, over and over while it is lit.
+     *
+     * Inwards, because a ring that shrinks leads the eye to its centre and one that grows leads it
+     * away. Under reduced motion it is drawn once, already closed.
+     */
+    private fun ring(snake: SnakeView, weight: Double) {
+        val closed = if (reducedMotion) 1.0 else ((motion - pointedSince) % RING_MILLIS) / RING_MILLIS
+        val radius = cellSize * (RING_FAR + (RING_NEAR - RING_FAR) * closed)
+
+        overlayContext.lineWidth = (cellSize * RING_WIDTH).coerceAtLeast(MIN_MARK)
+        overlayContext.strokeStyle = theme.head(pointedSlot).toJsString()
+        overlayContext.globalAlpha = weight * (RING_FAR_ALPHA + (1.0 - RING_FAR_ALPHA) * closed)
+        overlayContext.beginPath()
+        overlayContext.arc(headX(pointedSlot, snake), headY(pointedSlot, snake), radius, 0.0, 2 * PI, false)
+        overlayContext.stroke()
+    }
+
     // -- motion
+
+    /**
+     * How strongly the pointed-out snake is lit: fully, then fading over the last [POINT_FADE_MILLIS].
+     *
+     * Nothing for a snake that is out, since it is no longer one anybody is controlling.
+     */
+    private fun pointedWeight(view: BoardView): Double {
+        if (pointedSlot !in 0 until view.snakeCount || !view.snake(SnakeId(pointedSlot)).alive) {
+            return 0.0
+        }
+        return ((pointedUntil - motion) / POINT_FADE_MILLIS).coerceIn(0.0, 1.0)
+    }
 
     /**
      * Notices the deaths, by comparing this position against the one drawn before it.
@@ -899,13 +978,13 @@ internal class BoardRenderer(
     /**
      * Whether anything on this bitmap still has frames to run, which is what keeps [Ticker] going.
      *
-     * Two things ever do: a death that has not settled yet, and a route somebody is holding or
-     * hovering. Everything else on the overlay is a function of the position alone and changes only
+     * Four things ever do: a move still gliding, a death that has not settled yet, a route somebody
+     * is holding or hovering, and a snake being pointed out. Everything else on the overlay is a function of the position alone and changes only
      * when the position does, so the loop stops the moment the last flash finishes or the pointer
      * comes up — which is what stops this being a page that repaints sixty times a second forever.
      */
     private fun stillMoving(view: BoardView): Boolean {
-        if (steering()) {
+        if (steering() || pointedWeight(view) > 0.0) {
             return true
         }
         for (slot in 0 until view.snakeCount) {
@@ -1245,6 +1324,33 @@ internal class BoardRenderer(
 
         /** A stamp no reading of a clock that starts at zero and only grows can ever be inside. */
         const val NEVER = -DEATH_MILLIS
+
+        /** [pointedSlot] while no snake is being pointed out. */
+        const val NOBODY = -1
+
+        /**
+         * How long a snake stays pointed out, and how much of the end of that is spent fading.
+         *
+         * Two whole rings and the start of a third: one could be missed by an eye that was on the
+         * other snake, which is the very mistake this is here to correct.
+         */
+        const val POINT_MILLIS = 1_200.0
+        const val POINT_FADE_MILLIS = 250.0
+
+        /** The rim either side of a pointed-out body. Together with [BODY_WIDTH] it just fills the cell. */
+        const val OUTLINE_WIDTH = 0.11
+
+        /**
+         * The ring: where it starts and where it lands, in cells from the head, how long one takes,
+         * how thick it is and how faint it starts.
+         *
+         * It lands clear of [HEAD_RADIUS], so a closed ring still reads as a ring round the head.
+         */
+        const val RING_FAR = 2.6
+        const val RING_NEAR = 0.65
+        const val RING_MILLIS = 500.0
+        const val RING_WIDTH = 0.12
+        const val RING_FAR_ALPHA = 0.35
 
         /** How much larger a steered head swells, and how long one breath takes. */
         const val HEAD_PULSE = 0.12

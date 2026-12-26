@@ -609,6 +609,8 @@ public class GameSession(
             // There is no choice to invent here, so make that final move automatically.
             if (match.view.legalMoves(SnakeId(seat)).isEmpty) {
                 playRound()
+            } else {
+                pointOutPlayer(seat)
             }
             return
         }
@@ -1561,8 +1563,26 @@ public class GameSession(
         if (!canSteer() || scheduler.running) {
             return
         }
+        val seat = playerSeat ?: return
+        val before = match.view.snake(SnakeId(seat)).movesMade
         input.push(direction)
         playRound()
+
+        // The queue drops a direction that would have been fatal, so an unmoved snake is a refusal.
+        if (canSteer() && match.view.snake(SnakeId(seat)).movesMade == before) {
+            pointOutPlayer(seat)
+        }
+    }
+
+    /**
+     * Answers a move the player cannot make by showing them which snake is theirs.
+     *
+     * A refused move otherwise changes nothing on screen, and somebody steering while watching the
+     * wrong snake sees only a game that ignores them.
+     */
+    private fun pointOutPlayer(seat: Int) {
+        renderer.pointOut(seat)
+        refreshOverlay()
     }
 
     /**

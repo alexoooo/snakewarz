@@ -10,6 +10,8 @@ import org.w3c.dom.HTMLElement
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
@@ -144,19 +146,63 @@ class BoardRendererTest {
         assertTrue(cellSize(grid) > ordinaryCell)
     }
 
+    @Test
+    fun `a snake pointed out is lit for a moment and then drawn as it was`() {
+        val board = duel()
+        val renderer = fitted(board)
+        val plain = overlay.toDataURL()
+
+        renderer.pointOut(0)
+        assertTrue(renderer.animate(board, 100.0), "the clock has something to animate")
+        val lit = overlay.toDataURL()
+        assertNotEquals(plain, lit, "and it shows")
+
+        renderer.fit(board)
+        renderer.pointOut(1)
+        renderer.animate(board, 100.0)
+        assertNotEquals(lit, overlay.toDataURL(), "which snake it is about matters")
+
+        assertFalse(renderer.animate(board, LONG_AFTER), "it finishes by itself")
+        assertEquals(plain, overlay.toDataURL(), "and leaves nothing behind")
+    }
+
+    @Test
+    fun `asking again keeps a snake lit without restarting its ring`() {
+        val board = duel()
+        val renderer = fitted(board)
+
+        renderer.pointOut(0)
+        renderer.animate(board, 300.0)
+        val before = overlay.toDataURL()
+        renderer.pointOut(0)
+        renderer.animate(board, 300.0)
+        assertEquals(before, overlay.toDataURL(), "the ring carries on from where it was")
+
+        assertTrue(renderer.animate(board, 1_300.0), "still lit after the first request would have ended")
+    }
+
     // -- internals
+
+    /** Two snakes in opposite corners. */
+    private fun duel(): Board {
+        val grid = Grid(8, 8)
+        return Board(grid, intArrayOf(grid.cellAt(0, 0).index, grid.cellAt(7, 7).index))
+    }
 
     private fun cellSize(grid: Grid): Int = (canvas.width - 1) / grid.cols
 
     private fun ratio(): Double = window.devicePixelRatio.takeIf { it > 0.0 } ?: 1.0
 
     /** Sizes the canvas to [grid] inside a frame of [side] CSS pixels, and hands back its renderer. */
-    private fun fitted(grid: Grid, side: Int = ORDINARY_FRAME, closeUp: Boolean = false): BoardRenderer {
+    private fun fitted(grid: Grid, side: Int = ORDINARY_FRAME, closeUp: Boolean = false): BoardRenderer =
+        fitted(Board(grid, intArrayOf(grid.cellAt(0, 0).index)), side, closeUp)
+
+    private fun fitted(board: Board, side: Int = ORDINARY_FRAME, closeUp: Boolean = false): BoardRenderer {
         frame.style.width = "${side}px"
         frame.style.height = "${side}px"
 
         val renderer = BoardRenderer(canvas, overlay)
-        renderer.fit(Board(grid, intArrayOf(grid.cellAt(0, 0).index)), closeUp)
+        renderer.fit(board, closeUp)
         return renderer
     }
 
@@ -169,5 +215,8 @@ class BoardRendererTest {
 
         /** Smaller than eight cells at any plausible maximum, so the room is what decides. */
         const val SNUG_FRAME = 240
+
+        /** A reading of the motion clock that any effect started near zero has finished by. */
+        const val LONG_AFTER = 10_000.0
     }
 }

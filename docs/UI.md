@@ -77,8 +77,9 @@ So: press a square there is a route to, and `GameSession` takes hold, swaps the 
 the rest is walked at the speed on the slider; a quick click costs one step and no more, because the
 `pointerup` a few milliseconds later discards what is left, lets the opponents finish the current
 round and parks on the player's next turn. Press a square with no route — a wall, a sealed pocket,
-off the board — and nothing happens at all while a legal move still exists: no hold, no step, no
-clock, which is what the empty preview already said. If no legal move exists, that same press polls
+off the board — and nothing is played while a legal move still exists: no hold, no step, no
+clock, which is what the empty preview already said. The player's snake is pointed out instead, as
+below. If no legal move exists, that same press polls
 the player once and `InteractiveBot` makes the forced fatal move instead of leaving finger control
 parked forever. Press your own head and the zero-length route counts as existing, so it takes hold
 and plays nothing; that is how a freehand drawing starts.
@@ -176,6 +177,21 @@ everything that acts on the match. `GameSession.dispatch` is a two-line fork ove
 intent has to declare its tier where it is declared, and a rewrite of the dispatcher cannot lose the
 decision. Opening a panel is a `Shell` intent for exactly Hover's reason: it changes nothing about
 the match, so folding one away must not end somebody's tournament.
+
+### A refused move points out the player's snake
+
+A direction into a wall or a body, and a press with no route, play nothing. `GameSession.pointOutPlayer`
+answers both by lighting the player's own snake for a moment: a bright rim round its body and rings
+closing on its head. Players reported not knowing which snake was theirs, and somebody watching the
+wrong one sees a refused move as a game that ignores them.
+
+- **It costs no turn and holds nothing up.** It is paint on the motion clock, so the next key is
+  answered at once, and it follows the snake if that key moves it.
+- **A held key extends it.** `BoardRenderer.pointOut` keeps the ring already closing rather than
+  starting another four times a second.
+- **The colour is the snake's own `Theme.head`, not the accent**, which is close to the first seat's
+  trail in some themes. Under `prefers-reduced-motion` the ring is drawn closed and does not move.
+- **A trapped snake gets none.** Its next press is the forced fatal move, not a refusal.
 
 ### Steering with a thumb
 

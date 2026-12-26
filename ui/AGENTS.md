@@ -5,7 +5,7 @@ Read [`../AGENTS.md`](../AGENTS.md) and [`../docs/UI.md`](../docs/UI.md) before 
 The UI guide documents the one-way data flow, frame-versus-turn cadence, five clocks, board fitting,
 and two canvases. The overlay carries **the snakes themselves** and is painted whole, so
 `paintOverlay` must follow every played turn and every `fit`. Its order is
-**wash → preview → route → bodies → heads**. The board canvas holds the background, walls, and grid;
+**wash → preview → route → outline → bodies → heads → rings**. The board canvas holds the background, walls, and grid;
 `fit` is the only operation that paints it.
 
 **Every accepted press on the board costs the player a move.** There is no cancel. The panel scrim,
